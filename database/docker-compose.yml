@@ -1,0 +1,52 @@
+services:
+  db:
+    image: postgis/postgis:15-3.3-alpine
+    container_name: urban-heat-db
+    restart: unless-stopped
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: urban_heat_planner
+    volumes:
+      - urban_heat_data:/var/lib/postgresql/data
+      - ./migrations:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d urban_heat_planner"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - urban_heat_network
+
+  # Optional: pgAdmin for database management
+  pgadmin:
+    image: dpage/pgadmin4:latest
+    container_name: urban-heat-pgadmin
+    restart: unless-stopped
+    ports:
+      - "5050:80"
+    environment:
+      PGADMIN_DEFAULT_EMAIL: admin@urbanheat.local
+      PGADMIN_DEFAULT_PASSWORD: admin
+      PGADMIN_CONFIG_SERVER_MODE: "False"
+    volumes:
+      - pgadmin_data:/var/lib/pgadmin
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - urban_heat_network
+    profiles:
+      - tools  # Only starts with: docker-compose --profile tools up
+
+volumes:
+  urban_heat_data:
+    driver: local
+  pgadmin_data:
+    driver: local
+
+networks:
+  urban_heat_network:
+    driver: bridge
